@@ -215,6 +215,9 @@ HardDaysEngine is an independent Python reimplementation of the 1991 Amiga game.
 
 ## Development & Verification
 
+See the [engine benchmarking guide](docs/BENCHMARKING.md) for reproducible runtime,
+memory, display, and software input-latency measurements.
+
 ```powershell
 uv run python scripts/quality_gate.py    # ruff format/lint, Pyrefly, import-linter, radon, unref, deptry, pytest
 uv run pytest -m "not adf and not gl"    # unit tests needing neither disks nor OpenGL

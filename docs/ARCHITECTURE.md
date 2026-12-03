@@ -5088,3 +5088,14 @@ Every draw command supplies:
     for artist alignment QA.
   - **`scripts/audit_shots.py --hd-pack <dir>`** writes side-by-side Classic vs. HD contact sheets
     (with optional `--hitboxes`) under ignored `build/audit/`.
+
+## 15. Runtime benchmarks
+
+The repository benchmark driver runs a fresh process for each repeat and uses
+`GameSession.step_tick` as its simulation timing boundary. The original-disk workload
+reuses the acceptance route from §12.41. A separate disk-free workload fills the
+combat VM's job pool with synthetic scripts. Presentation variants consume the same
+input sequence and must reach the same final state hash. Timing and memory sampling
+live outside the integer simulation. Offscreen GPU query readback occurs in a separate
+pass from CPU submission timing. See [the benchmark guide](BENCHMARKING.md) for
+measurement boundaries and commands.
