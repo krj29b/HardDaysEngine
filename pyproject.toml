@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "harddaysengine"
-version = "1.0.0"
+version = "1.0.1"
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "License :: OSI Approved :: MIT License",

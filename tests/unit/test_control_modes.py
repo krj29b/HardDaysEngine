@@ -113,7 +113,7 @@ def test_config_and_cli_control_mode_resolution(tmp_path: Path) -> None:
     assert args.control_mode == "shared-pad"
 
 
-def test_shared_pad_routes_pad_and_p1_keyboard_backup_to_active_player(
+def test_shared_pad_routes_pad_and_unified_keyboard_to_active_player(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _install_fake_joysticks(monkeypatch, 1)
@@ -132,23 +132,29 @@ def test_shared_pad_routes_pad_and_p1_keyboard_backup_to_active_player(
     assert frame.for_player(KnightId.RED) == PlayerInput()
     assert frame.for_player(KnightId.BLUE) == PlayerInput()
 
-    # Release pad; Player 1 keyboard arrows + Space still work as backup for active Player 2
+    # Release pad; unified WASD + Space + Left Ctrl + Tab still drive active Player 2
     router.process_pygame_event(
         pygame.event.Event(pygame.JOYAXISMOTION, {"instance_id": 100, "axis": 0, "value": 0.0})
     )
     router.process_pygame_event(
         pygame.event.Event(pygame.JOYBUTTONUP, {"instance_id": 100, "button": 0})
     )
-    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_LEFT}))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_a}))
     router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_SPACE}))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_LCTRL}))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_TAB}))
     backup = router.sample_frame(targets=ControlTargets(primary=KnightId.BLUE))
     assert backup.for_player(KnightId.BLUE).dx == -1
     assert backup.for_player(KnightId.BLUE).fire is True
+    assert backup.for_player(KnightId.BLUE).confirm is True
+    assert backup.for_player(KnightId.BLUE).secondary is True
+    assert backup.for_player(KnightId.BLUE).weapon_switch is True
     assert backup.for_player(KnightId.RED) == PlayerInput()
-    assert backup.key == pygame.K_SPACE
+    # Space is fire/confirm, not a map-status frame.key
+    assert backup.key == 0
 
 
-def test_shared_pad_duel_splits_pad_for_initiator_and_wasd_space_for_opponent(
+def test_shared_pad_duel_merges_pad_with_wasd_and_gives_arrows_rshift_to_opponent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _install_fake_joysticks(monkeypatch, 1)
@@ -157,15 +163,15 @@ def test_shared_pad_duel_splits_pad_for_initiator_and_wasd_space_for_opponent(
     # Player 2 (slot BLUE) initiated a duel against Player 1 (slot RED)
     targets = ControlTargets(primary=KnightId.BLUE, duel_opponent=KnightId.RED)
 
-    # Initiator moves right + fires on pad; opponent moves left + fires on A + Space
+    # Initiator moves right + fires on pad; opponent moves left + fires on Left + Right Shift
     router.process_pygame_event(
         pygame.event.Event(pygame.JOYAXISMOTION, {"instance_id": 100, "axis": 0, "value": 0.9})
     )
     router.process_pygame_event(
         pygame.event.Event(pygame.JOYBUTTONDOWN, {"instance_id": 100, "button": 0})
     )
-    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_a}))
-    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_SPACE}))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_LEFT}))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_RSHIFT}))
     frame = router.sample_frame(targets=targets)
 
     initiator = frame.for_player(KnightId.BLUE)
@@ -175,19 +181,48 @@ def test_shared_pad_duel_splits_pad_for_initiator_and_wasd_space_for_opponent(
     assert opponent.dx == -1
     assert opponent.fire is True
 
-    # Release pad; opponent pressing W + Space must NOT leak into initiator
+    # Release pad; WASD + Space still drives initiator while Arrows + RShift drives opponent
     router.process_pygame_event(
         pygame.event.Event(pygame.JOYAXISMOTION, {"instance_id": 100, "axis": 0, "value": 0.0})
     )
     router.process_pygame_event(
         pygame.event.Event(pygame.JOYBUTTONUP, {"instance_id": 100, "button": 0})
     )
-    router.process_pygame_event(pygame.event.Event(pygame.KEYUP, {"key": pygame.K_a}))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYUP, {"key": pygame.K_LEFT}))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_UP}))
     router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_w}))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_SPACE}))
     frame2 = router.sample_frame(targets=targets)
-    assert frame2.for_player(KnightId.BLUE) == PlayerInput()
+    assert frame2.for_player(KnightId.BLUE).dy == -1
+    assert frame2.for_player(KnightId.BLUE).fire is True
     assert frame2.for_player(KnightId.RED).dy == -1
     assert frame2.for_player(KnightId.RED).fire is True
+
+
+def test_standard_mode_unified_keyboard_follows_active_player_and_duel_opponent() -> None:
+    router = InputRouter(init_joysticks=False, control_mode=ControlMode.STANDARD)
+
+    # Active player is slot GREEN: WASD + Space drives GREEN; Arrows are unbound outside duels
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_d}))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_SPACE}))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_LEFT}))
+    frame = router.sample_frame(targets=ControlTargets(primary=KnightId.GREEN))
+    assert frame.for_player(KnightId.GREEN).dx == 1
+    assert frame.for_player(KnightId.GREEN).fire is True
+    assert frame.for_player(KnightId.RED) == PlayerInput()
+    assert frame.for_player(KnightId.BLUE) == PlayerInput()
+    assert frame.for_player(KnightId.YELLOW) == PlayerInput()
+
+    # In a 2-human duel, Arrows + Right Shift drive duel_opponent without leaking to primary
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_RSHIFT}))
+    duel = router.sample_frame(
+        targets=ControlTargets(primary=KnightId.GREEN, duel_opponent=KnightId.YELLOW)
+    )
+    assert duel.for_player(KnightId.GREEN).dx == 1
+    assert duel.for_player(KnightId.GREEN).fire is True
+    assert duel.for_player(KnightId.YELLOW).dx == -1
+    assert duel.for_player(KnightId.YELLOW).fire is True
+    assert duel.for_player(KnightId.RED) == PlayerInput()
 
 
 def test_shared_pad_forwards_pause_to_slot_zero(monkeypatch: pytest.MonkeyPatch) -> None:

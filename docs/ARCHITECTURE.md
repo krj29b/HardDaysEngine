@@ -4681,27 +4681,34 @@ every discrete transition intact and preserving causal ordering:
 `--max-records <N>` (default `10000`), `--coalesce-ms <ms>` (default `50`),
 `--axis-epsilon <float>` (default `0.02`), `--raw`.
 
-### 13.13 Host control modes (not original; ADR-008)
+### 13.13 Host control modes and unified keyboard layout (not original; ADR-008, ADR-015)
 
-The host input router supports two active control modes configured via `[input] mode`
-in `config.toml` or `--control-mode` on `harddaysengine` (CLI overrides config; default `auto`):
+The host input router uses a **unified turn-following keyboard layout** across all control modes,
+driven by the session's read-only `ControlTargets(primary, duel_opponent)`:
+
+- **Active / primary knight (`targets.primary`):** `WASD` (movement), `Space` (fire and confirm),
+  `Enter` (confirm), `Left Ctrl` (map status / secondary), `Tab` (end map turn / weapon switch),
+  and `P` (pause, forwarded to slot 0 so `step_tick` pauses cleanly).
+- **Two-human duels (`targets.duel_opponent` in `PVP_DUEL` and `Practice`):** the duel initiator
+  (`knight_ids[0]`) retains `WASD + Space` (merged with its gamepad if connected) while the second
+  knight (`knight_ids[1]`) uses `Arrow keys` (movement) and `Right Shift` (fire), with `P`
+  forwarding pause to slot 0. Outside two-human duels, Arrow keys are unbound in gameplay (host
+  overlays `F8` and `F10` accept both Arrow keys and `WASD`).
+- **Overworld shortcut keys (`InputFrame.key`):** digits `1`–`9` (overlapping map destinations) and
+  `Shift+Q` (quit campaign). Plain `Q`, `E`, and `Space` are not emitted as `InputFrame.key`
+  shortcuts to prevent accidental presses beside `WASD` and to keep `Space` dedicated to confirm.
+  `GameSession` still honors recorded `frame.key` values (`' '`, `'E'`, `'Q'`) during replay.
+
+Gamepad routing is configured via `[input] mode` in `config.toml` or `--control-mode` on
+`harddaysengine` (CLI overrides config; default `auto`):
 
 - **`auto` (default):** resolved dynamically from the number of currently connected gamepads.
   Selects `shared-pad` whenever exactly one gamepad is connected, and `standard` when zero or
   two or more gamepads are connected, updating live as gamepads are plugged in or removed.
-- **`standard` (Mode A):** static per-slot mapping of keyboards (`DEFAULT_KEY_BINDINGS`) and
-  open gamepads (`0..3`) onto player slots `0..3` (§13.8).
-- **`shared-pad` (Mode B):** pass-the-pad routing driven by the session's read-only
-  `ControlTargets(primary, duel_opponent)`:
-  - *Single-active-player scenes* (`duel_opponent is None`: title, menus, overworld, towns,
-    sheets, services, dice house, Stonehenge, Wizard, Village, Valley, Next Day, Game Over,
-    meeting protection/loot sheets, and single-human fights): the connected gamepad (first open
-    pad) merged with Player 1 keyboard backup (`DEFAULT_KEY_BINDINGS[KnightId.RED]`) drives
-    `primary`. Map shortcut keys (`1`–`9`, `E`, `Q`, `Space`) continue to work normally.
-  - *Two-human duels* (`COMBAT` with two human knights in `PVP_DUEL` or `Practice`): the
-    gamepad drives `primary` (the duel initiator `knight_ids[0]`) exclusively, and keyboard
-    `WASD + Space` (fire) drives `duel_opponent` (`knight_ids[1]`) exclusively with no cross-slot
-    bleed. Pressing `P` or gamepad Start forwards `pause` to slot 0 so `step_tick` can pause.
+- **`standard` (Mode A):** static per-slot mapping of open gamepads (`0..3`) onto player slots
+  `0..3` (§13.8), merged with the unified keyboard on `targets`.
+- **`shared-pad` (Mode B):** pass-the-pad routing of the first open gamepad onto `targets.primary`,
+  merged with the unified keyboard on `targets`.
 
 All routing occurs before `InputFrame` emission; `sim/`, replay recordings, and state hashes
 are unchanged.

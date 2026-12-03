@@ -30,6 +30,8 @@ class _BuildWindowsModule(Protocol):
     BUILD_ONLY_DISTRIBUTIONS: frozenset[str]
     INPUT_DIAGNOSTICS_WRAPPER: str
     INPUT_DIAGNOSTICS_WRAPPER_TEXT: str
+    START_HERE_FILE: str
+    START_HERE_TEXT: str
 
     def build_third_party_licenses(
         self,
@@ -110,6 +112,7 @@ def _make_valid_zip(
     *,
     extra_entries: dict[str, bytes] | None = None,
     include_wrapper: bool = True,
+    include_start_here: bool = True,
 ) -> None:
     mod = _load_build_windows()
     shaders_dir = ROOT / "src" / "harddaysengine" / "render" / "shaders"
@@ -121,6 +124,11 @@ def _make_valid_zip(
             zipped.writestr(
                 mod.INPUT_DIAGNOSTICS_WRAPPER,
                 mod.INPUT_DIAGNOSTICS_WRAPPER_TEXT.replace("\n", "\r\n"),
+            )
+        if include_start_here:
+            zipped.writestr(
+                mod.START_HERE_FILE,
+                mod.START_HERE_TEXT.replace("\n", "\r\n"),
             )
         zipped.writestr("THIRD_PARTY_LICENSES.txt", third_party)
         for shader in sorted(shaders_dir.glob("*")):
@@ -419,6 +427,22 @@ def test_verify_archive_rejects_missing_files_pointer_stubs_and_setuptools(tmp_p
     )
     with pytest.raises(ValueError, match=r"Invalid wrapper script input-diagnostics\.bat"):
         mod.verify_archive_contents(invalid_wrapper)
+
+    # Missing or incomplete Start here.txt must fail archive verification.
+    missing_start_here = tmp_path / "missing_start_here.zip"
+    _make_valid_zip(missing_start_here, valid_text, include_start_here=False)
+    with pytest.raises(ValueError, match=r"Start here\.txt"):
+        mod.verify_archive_contents(missing_start_here)
+
+    incomplete_start_here = tmp_path / "incomplete_start_here.zip"
+    _make_valid_zip(
+        incomplete_start_here,
+        valid_text,
+        include_start_here=False,
+        extra_entries={"Start here.txt": b"Double-click HardDaysEngine.exe to play.\r\n"},
+    )
+    with pytest.raises(ValueError, match=r"Invalid Start here\.txt"):
+        mod.verify_archive_contents(incomplete_start_here)
 
 
 def test_windows_launcher_dispatches_input_diagnostics(

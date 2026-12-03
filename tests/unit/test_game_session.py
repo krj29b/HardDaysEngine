@@ -66,32 +66,40 @@ def _frame_p1(
     )
 
 
-def test_input_router_keyboard_four_players_headless() -> None:
+def test_input_router_unified_keyboard_headless() -> None:
     router = InputRouter(init_joysticks=False)
-    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RIGHT))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d))
     router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE))
-    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a))
-    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_j))
-    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_KP8))
-    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LCTRL))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_TAB))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_p))
 
     frame1 = router.sample_frame()
     assert frame1.for_player(KnightId.RED).dx == 1
     assert frame1.for_player(KnightId.RED).fire is True
     assert frame1.for_player(KnightId.RED).confirm is True
-    assert frame1.for_player(KnightId.BLUE).dx == -1
-    assert frame1.for_player(KnightId.GREEN).dx == -1
-    assert frame1.for_player(KnightId.YELLOW).dy == -1
+    assert frame1.for_player(KnightId.RED).secondary is True
+    assert frame1.for_player(KnightId.RED).weapon_switch is True
+    assert frame1.for_player(KnightId.RED).pause is True
+    assert frame1.for_player(KnightId.BLUE) == PlayerInput()
+    assert frame1.for_player(KnightId.GREEN) == PlayerInput()
+    assert frame1.for_player(KnightId.YELLOW) == PlayerInput()
 
-    # Edge-triggered confirm clears on next sample while held fire/dx remain.
+    # Edge-triggered confirm/weapon_switch/pause clear on next sample while held inputs remain.
     frame2 = router.sample_frame()
     assert frame2.for_player(KnightId.RED).dx == 1
     assert frame2.for_player(KnightId.RED).fire is True
+    assert frame2.for_player(KnightId.RED).secondary is True
     assert frame2.for_player(KnightId.RED).confirm is False
+    assert frame2.for_player(KnightId.RED).weapon_switch is False
+    assert frame2.for_player(KnightId.RED).pause is False
 
-    router.process_pygame_event(pygame.event.Event(pygame.KEYUP, key=pygame.K_RIGHT))
+    # Enter also triggers confirm on the active player.
+    router.process_pygame_event(pygame.event.Event(pygame.KEYUP, key=pygame.K_d))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
     frame3 = router.sample_frame()
     assert frame3.for_player(KnightId.RED).dx == 0
+    assert frame3.for_player(KnightId.RED).confirm is True
 
 
 def test_input_router_joystick_events_and_deadzone() -> None:
@@ -449,16 +457,34 @@ def test_held_gamepad_fire_starts_campaign_without_triggering_overworld_arrival(
 
 def test_map_key_translation_and_replay_roundtrip() -> None:
     router = InputRouter(init_joysticks=False)
-    for raw, translated in (
-        (pygame.K_3, "3"),
-        (pygame.K_e, "E"),
-        (pygame.K_q, "Q"),
-        (pygame.K_SPACE, " "),
-    ):
-        router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=raw))
-        frame = router.sample_frame()
-        assert frame.key == ord(translated)
-        assert InputFrame.from_dict(frame.to_dict()) == frame
+    # Digits 1-9 pass through directly
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_3))
+    frame = router.sample_frame()
+    assert frame.key == ord("3")
+    assert InputFrame.from_dict(frame.to_dict()) == frame
+    assert router.sample_frame().key == 0
+    router.process_pygame_event(pygame.event.Event(pygame.KEYUP, key=pygame.K_3))
+
+    # Plain Q, E, and Space must not emit map-key shortcuts next to WASD
+    for ignored in (pygame.K_q, pygame.K_e, pygame.K_SPACE):
+        router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=ignored))
         assert router.sample_frame().key == 0
-        router.process_pygame_event(pygame.event.Event(pygame.KEYUP, key=raw))
+        router.process_pygame_event(pygame.event.Event(pygame.KEYUP, key=ignored))
+
+    # Shift+Q emits uppercase 'Q' (both via mod flag and held Shift key)
+    router.process_pygame_event(
+        pygame.event.Event(pygame.KEYDOWN, key=pygame.K_q, mod=pygame.KMOD_SHIFT)
+    )
+    shift_q = router.sample_frame()
+    assert shift_q.key == ord("Q")
+    assert InputFrame.from_dict(shift_q.to_dict()) == shift_q
+    assert router.sample_frame().key == 0
+    router.process_pygame_event(pygame.event.Event(pygame.KEYUP, key=pygame.K_q))
+
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LSHIFT))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_q))
+    assert router.sample_frame().key == ord("Q")
+    router.process_pygame_event(pygame.event.Event(pygame.KEYUP, key=pygame.K_q))
+    router.process_pygame_event(pygame.event.Event(pygame.KEYUP, key=pygame.K_LSHIFT))
+
     assert InputFrame.from_dict({"players": {}}).key == 0

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pygame
 import pytest
 
 from harddaysengine.app.audio import AudioEngine
+from harddaysengine.app.campaign_menu import CampaignMenu, SaveAction
 from harddaysengine.app.game import GameScene, GameSession
 from harddaysengine.app.input import InputFrame, InputRouter, ReplayRecording
 from harddaysengine.app.window import WindowController
@@ -17,6 +20,9 @@ from harddaysengine.render.presentation import (
     FullscreenMode,
 )
 from harddaysengine.sim.types import KnightId
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _FakeWindowBackend:
@@ -271,3 +277,23 @@ def test_display_preview_applies_or_discards_without_recording_controls() -> Non
     assert window.display_preview is None
     assert window.apply_display_settings(settings).crt == draft.crt
     assert window.filter_preset is FilterPreset.CRT
+
+
+def test_host_overlays_accept_wasd_navigation(tmp_path: Path) -> None:
+    settings = DisplaySettings(crt=CrtSettings())
+    window = WindowController((960, 768), initial_crt=settings.crt, backend=_FakeWindowBackend())
+    router = InputRouter()
+
+    for key in (pygame.K_F10, pygame.K_d, pygame.K_s, pygame.K_w, pygame.K_a, pygame.K_RETURN):
+        for etype in (pygame.KEYDOWN, pygame.KEYUP):
+            _dispatch(window, router, [pygame.event.Event(etype, key=key)])
+            assert router.sample_frame() == InputRouter().sample_frame()
+    assert window.display_preview is None
+
+    menu = CampaignMenu(tmp_path / "campaign-save.json")
+    for key in (pygame.K_F8, pygame.K_s, pygame.K_w, pygame.K_s, pygame.K_RETURN):
+        for etype in (pygame.KEYDOWN, pygame.KEYUP):
+            assert menu.consume_event(
+                pygame.event.Event(etype, key=key), available=True, can_save=True
+            )
+    assert menu.request is SaveAction.LOAD

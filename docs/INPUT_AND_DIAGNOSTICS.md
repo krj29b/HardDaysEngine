@@ -43,21 +43,22 @@ consumed by `GameSession.step_tick` and serialized by `--record` / `--replay`.
 | `InputFrame` | `app/input.py` | Complete 4-player snapshot for one 50 Hz VBL tick plus `quit_requested` and `key`. |
 | `ReplayRecording` | `app/input.py` | Versioned JSON replay (`version: 1` seed-based; `version: 2` starting from `start_checkpoint`). |
 
-### 1.3 Default Keyboard Bindings (`DEFAULT_KEY_BINDINGS`)
+### 1.3 Unified Keyboard Bindings (`PRIMARY_KEY_BINDINGS`, `DUEL_SECOND_PLAYER_BINDINGS`)
 
-| Action | Player 1 (`RED`) | Player 2 (`BLUE`) | Player 3 (`GREEN`) | Player 4 (`YELLOW`) |
-|---|---|---|---|---|
-| Left / Right | `Left` / `Right` | `A` / `D` | `J` / `L` | `KP4` / `KP6` |
-| Up / Down | `Up` / `Down` | `W` / `S` | `I` / `K` | `KP8` / `KP2` |
-| Fire | `Space` | `F` | `U` | `KP0` |
-| Secondary | `Left Ctrl` | `G` | `O` | `KP.` |
-| Weapon switch | `Tab` | `R` | `Y` | `KP7` |
-| Run | `Left Shift` | `Q` | `H` | `KP5` |
-| Confirm | `Return` | `E` | `N` | `KP Enter` |
-| Pause | `P` | `F1` | `F2` | `F3` |
+| Action | Active / Primary Knight | 2nd Knight (2-Human Duels Only) |
+|---|---|---|
+| Left / Right | `A` / `D` | `Left` / `Right` |
+| Up / Down | `W` / `S` | `Up` / `Down` |
+| Fire | `Space` | `Right Shift` |
+| Secondary *(map status)* | `Left Ctrl` | — |
+| Weapon switch *(end map turn)* | `Tab` | — |
+| Confirm | `Space` or `Enter` | — |
+| Pause | `P` | `P` *(forwarded to slot 0)* |
 
-In addition, `sample_frame()` extracts one edge-triggered character code for overworld/menu
-shortcuts: digits `1`–`9`, `Space`, and uppercase `E` / `Q`.
+In addition, `sample_frame()` extracts one edge-triggered character code for overworld
+shortcuts: digits `1`–`9` (overlapping destinations) and `Shift+Q` (uppercase `'Q'` to quit).
+Plain `Q`, `E`, and `Space` are not extracted into `InputFrame.key` (keeping `Space` dedicated to
+confirm and `Tab` / `Left Ctrl` for end turn / map status).
 
 ### 1.4 Gamepad Device Lifecycle and Mapping (ADR-008)
 
@@ -81,25 +82,24 @@ shortcuts: digits `1`–`9`, `Space`, and uppercase `E` / `Q`.
 - **Keyboard + gamepad merge (`_merge_inputs`):** Non-zero gamepad directions override keyboard
   directions; boolean actions are OR-combined.
 
-### 1.5 Host Control Modes (ADR-008, §13.13)
+### 1.5 Host Control Modes (ADR-008, ADR-015, §13.13)
 
-`InputRouter` supports configurable host control modes via `[input] mode` in `config.toml` or
-`--control-mode` on `harddaysengine` (`CLI > config.toml > auto`):
+`InputRouter` routes the unified keyboard via `GameSession.control_targets()` in every mode, while
+`[input] mode` in `config.toml` or `--control-mode` on `harddaysengine` (`CLI > config.toml > auto`)
+configures **gamepad** routing:
 
 - **`auto` (default):** Resolved dynamically from the number of currently connected gamepads.
   Selects `shared-pad` whenever exactly **1** gamepad is connected, otherwise `standard`,
   updating automatically if pads are plugged in or removed during a session.
-- **`standard` (Mode A):** Static per-slot keyboard and gamepad routing across slots `0..3`.
-- **`shared-pad` (Mode B):** Pass-the-pad routing driven by `GameSession.control_targets()`:
-  - Outside 2-human duels (menus, overworld, towns, sheets, services, dice, Stonehenge, Wizard,
-    Village, Valley, Next Day, Game Over, single-human fights, and meeting protection/loot
-    sheets), the active human player is controlled by the connected gamepad merged with Player 1
-    keyboard backup (`DEFAULT_KEY_BINDINGS[KnightId.RED]`) plus map shortcuts (`1`–`9`, `E`, `Q`,
-    `Space`, `P`).
-  - During 2-human duels (`PVP_DUEL` and `Practice`), the duel initiator (`knight_ids[0]`) is
-    controlled exclusively by the gamepad and the second player (`knight_ids[1]`) is controlled
-    exclusively by keyboard **`WASD` + `Space` (fire)**, with `P` / gamepad Start forwarding
-    pause cleanly without input bleed.
+- **`standard` (Mode A):** Static per-slot gamepad routing across slots `0..3`, merged with the
+  unified keyboard on `targets.primary` (and `targets.duel_opponent` in 2-human duels).
+- **`shared-pad` (Mode B):** Pass-the-pad routing of gamepad `0` onto `targets.primary`, merged
+  with the unified keyboard on `targets`:
+  - Outside 2-human duels, the active human player uses gamepad `0` merged with `WASD + Space`
+    (plus `Enter`, `Left Ctrl`, `Tab`, `P`, `1`–`9`, and `Shift+Q`).
+  - During 2-human duels (`PVP_DUEL` and `Practice`), the duel initiator (`knight_ids[0]`) uses
+    gamepad `0` merged with `WASD + Space` and the second player (`knight_ids[1]`) uses
+    **`Arrow keys` + `Right Shift` (fire)**, with `P` / gamepad Start forwarding pause to slot 0.
 
 Control-mode routing runs entirely above `InputFrame` generation; `sim/`, replay files, and
 state hashes are unaffected.

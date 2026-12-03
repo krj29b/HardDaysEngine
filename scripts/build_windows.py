@@ -22,6 +22,59 @@ SHADERS = Path("harddaysengine/render/shaders")
 WINDOWS_ARCHITECTURES = {"win32": "x86", "win-amd64": "x64"}
 REQUIRED_LEGAL_FILES = ("LICENSE.txt", "NOTICE.txt", "THIRD_PARTY_LICENSES.txt")
 INPUT_DIAGNOSTICS_WRAPPER = "input-diagnostics.bat"
+START_HERE_FILE = "Start here.txt"
+START_HERE_TEXT = """\
+HardDaysEngine - Quick Start & Controls
+=======================================
+
+1. Copy your three original Moonstone Amiga disk images (.adf) into the disks folder.
+2. Double-click HardDaysEngine.exe to play (requires OpenGL 3.3).
+
+Keyboard Controls (Unified for All Players)
+-------------------------------------------
+Active player (menus, overworld, towns, sheets, fights):
+  W / A / S / D     Move / aim sword move
+  Space             Fire / confirm (enter place, select menu, advance dialogs)
+  Enter             Confirm (menus, dialogs, enter place)
+  Left Ctrl         Status sheet on the overworld
+  Tab               End current overworld turn
+  P                 Pause map or combat
+  1 - 9             Choose overlapping destination on the overworld
+  Shift + Q         Quit campaign to farewell on the overworld
+  Esc               Skip intro / close overlay menu
+
+Two-player duels (PVP & Practice) - 2nd knight:
+  Arrow keys        Move / aim sword move
+  Right Shift       Fire
+  P                 Pause combat
+
+Gamepad Controls
+----------------
+  D-pad / Left stick   Move / aim
+  Button 0 (A)         Fire / confirm / skip intro
+  Button 1 (B)         Map status sheet
+  Button 2 (X)         End current map turn
+  Button 7 (Start)     Pause / confirm
+
+With 1 gamepad connected (default auto mode), the pad follows the active
+player and merges with WASD + Space; in 2-human duels, the 2nd knight uses
+Arrow keys + Right Shift.
+
+Display & Utility Hotkeys
+-------------------------
+  F7                Toggle Classic vs. External HD asset pack
+  F8                Campaign save/load panel (when enabled in config.toml)
+  F9 / Shift+F9     Cycle presentation filter preset
+  F10               Open live display preview (Arrows or WASD, Enter, Esc)
+  F11 / Alt+Enter   Toggle fullscreen
+  F12               Save runtime debug state snapshot (no ADF data)
+
+Troubleshooting & Licenses
+--------------------------
+For controller troubleshooting, run input-diagnostics.bat (or
+HardDaysEngine.exe --input-diagnostics --help).
+See LICENSE.txt, NOTICE.txt, and THIRD_PARTY_LICENSES.txt for license notices.
+"""
 INPUT_DIAGNOSTICS_WRAPPER_TEXT = """\
 @echo off
 setlocal
@@ -1242,13 +1295,10 @@ def freeze(stage: Path) -> Path:
         encoding="utf-8",
         newline="\r\n",
     )
-    (bundle / "Start here.txt").write_text(
-        "Copy your three original Moonstone Amiga disk images into the disks folder.\n"
-        "Double-click HardDaysEngine.exe to play. Requires OpenGL 3.3.\n"
-        "For controller troubleshooting, run input-diagnostics.bat (or\n"
-        "HardDaysEngine.exe --input-diagnostics --help).\n"
-        "See LICENSE.txt, NOTICE.txt, and THIRD_PARTY_LICENSES.txt for license notices.\n",
+    (bundle / START_HERE_FILE).write_text(
+        START_HERE_TEXT,
         encoding="utf-8",
+        newline="\r\n",
     )
     return bundle
 
@@ -1259,6 +1309,15 @@ def _verify_input_diagnostics_wrapper(zipped: ZipFile, names: set[str]) -> None:
     wrapper_text = zipped.read(INPUT_DIAGNOSTICS_WRAPPER).decode("utf-8")
     if "HardDaysEngine.exe" not in wrapper_text or "--input-diagnostics" not in wrapper_text:
         raise ValueError(f"Invalid wrapper script {INPUT_DIAGNOSTICS_WRAPPER}")
+
+
+def _verify_start_here(zipped: ZipFile, names: set[str]) -> None:
+    if START_HERE_FILE not in names:
+        raise ValueError(f"Missing quick-start guide {START_HERE_FILE}")
+    text = zipped.read(START_HERE_FILE).decode("utf-8")
+    for required in ("W / A / S / D", "Right Shift", "Left Ctrl", "Shift + Q"):
+        if required not in text:
+            raise ValueError(f"Invalid {START_HERE_FILE}: missing controls entry {required!r}")
 
 
 def verify_archive_contents(archive: Path) -> None:
@@ -1282,6 +1341,7 @@ def verify_archive_contents(archive: Path) -> None:
         if zipped.read("NOTICE.txt") != (ROOT / "NOTICE").read_bytes():
             raise ValueError("NOTICE.txt does not match repository NOTICE")
         _verify_input_diagnostics_wrapper(zipped, names)
+        _verify_start_here(zipped, names)
         third_party = zipped.read("THIRD_PARTY_LICENSES.txt").decode("utf-8")
         verify_third_party_licenses(third_party, archive_names=names)
         for shader in (ROOT / "src" / SHADERS).glob("*"):

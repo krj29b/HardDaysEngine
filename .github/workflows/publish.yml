@@ -139,5 +139,17 @@ jobs:
           if gh release view "$TAG" >/dev/null; then
             gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/* --verify-tag --generate-notes --title "HardDaysEngine $TAG"
+            gh release create "$TAG" dist/* \
+              --verify-tag \
+              --generate-notes \
+              --title "HardDaysEngine $TAG" \
+              --notes "$(cat <<'EOF'
+          ### Controls
+          - **Active player (all modes):** `WASD` move, `Space` fire/confirm, `Enter` confirm, `Left Ctrl` map status, `Tab` end turn, `P` pause, `1`–`9` map destinations, `Shift+Q` quit on map.
+          - **2-player duels (`PVP` / `Practice`) — 2nd knight:** `Arrow keys` move, `Right Shift` fire, `P` pause.
+          - **Hotkeys:** `F7` Classic/HD, `F8` save/load, `F9` filter preset, `F10` display preview, `F11` / `Alt+Enter` fullscreen, `F12` debug snapshot.
+
+          Full controls and quick-start instructions are also included in `Start here.txt` inside the Windows ZIP archives.
+          EOF
+          )"
           fi

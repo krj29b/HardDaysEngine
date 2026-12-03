@@ -85,8 +85,8 @@ class CampaignMenu:
     def _navigate(self, key: int) -> None:
         if key == pygame.K_ESCAPE:
             self.close()
-        elif key in (pygame.K_UP, pygame.K_DOWN):
-            step = -1 if key == pygame.K_UP else 1
+        elif key in (pygame.K_UP, pygame.K_DOWN, pygame.K_w, pygame.K_s):
+            step = -1 if key in (pygame.K_UP, pygame.K_w) else 1
             self.selected = (self.selected + step) % len(self.actions)
         elif key in (pygame.K_RETURN, pygame.K_KP_ENTER):
             self.request = self.actions[self.selected]

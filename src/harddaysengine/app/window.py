@@ -41,6 +41,10 @@ _PREVIEW_KEYS = _ENTER_KEYS | {
     pygame.K_DOWN,
     pygame.K_LEFT,
     pygame.K_RIGHT,
+    pygame.K_w,
+    pygame.K_s,
+    pygame.K_a,
+    pygame.K_d,
 }
 
 
@@ -365,10 +369,10 @@ class WindowController:
         elif key == pygame.K_F9:
             mod = int(getattr(event, "mod", 0))
             preview.cycle(-1 if mod & pygame.KMOD_SHIFT else 1)
-        elif key in (pygame.K_UP, pygame.K_DOWN):
-            preview.move(-1 if key == pygame.K_UP else 1)
+        elif key in (pygame.K_UP, pygame.K_DOWN, pygame.K_w, pygame.K_s):
+            preview.move(-1 if key in (pygame.K_UP, pygame.K_w) else 1)
         else:
-            preview.adjust(-1 if key == pygame.K_LEFT else 1)
+            preview.adjust(-1 if key in (pygame.K_LEFT, pygame.K_a) else 1)
 
     def consume_event(self, event: pygame.event.Event) -> bool:
         """Handle resize and presentation hotkeys; return ``True`` if consumed before the router."""

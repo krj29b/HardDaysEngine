@@ -219,68 +219,31 @@ class KeyBindings:
     pause: int
 
 
-DEFAULT_KEY_BINDINGS: dict[KnightId, KeyBindings] = {
-    KnightId.RED: KeyBindings(
-        left=pygame.K_LEFT,
-        right=pygame.K_RIGHT,
-        up=pygame.K_UP,
-        down=pygame.K_DOWN,
-        fire=pygame.K_SPACE,
-        secondary=pygame.K_LCTRL,
-        weapon_switch=pygame.K_TAB,
-        run=pygame.K_LSHIFT,
-        confirm=pygame.K_RETURN,
-        pause=pygame.K_p,
-    ),
-    KnightId.BLUE: KeyBindings(
-        left=pygame.K_a,
-        right=pygame.K_d,
-        up=pygame.K_w,
-        down=pygame.K_s,
-        fire=pygame.K_f,
-        secondary=pygame.K_g,
-        weapon_switch=pygame.K_r,
-        run=pygame.K_q,
-        confirm=pygame.K_e,
-        pause=pygame.K_F1,
-    ),
-    KnightId.GREEN: KeyBindings(
-        left=pygame.K_j,
-        right=pygame.K_l,
-        up=pygame.K_i,
-        down=pygame.K_k,
-        fire=pygame.K_u,
-        secondary=pygame.K_o,
-        weapon_switch=pygame.K_y,
-        run=pygame.K_h,
-        confirm=pygame.K_n,
-        pause=pygame.K_F2,
-    ),
-    KnightId.YELLOW: KeyBindings(
-        left=pygame.K_KP4,
-        right=pygame.K_KP6,
-        up=pygame.K_KP8,
-        down=pygame.K_KP2,
-        fire=pygame.K_KP0,
-        secondary=pygame.K_KP_PERIOD,
-        weapon_switch=pygame.K_KP7,
-        run=pygame.K_KP5,
-        confirm=pygame.K_KP_ENTER,
-        pause=pygame.K_F3,
-    ),
-}
-
-# Mode B (shared-pad) 2-human duel keyboard bindings for the second knight (§13.13).
-DUEL_SECOND_PLAYER_BINDINGS = KeyBindings(
+# Unified active-player keyboard bindings across all control modes (ARCHITECTURE.md §13.13).
+PRIMARY_KEY_BINDINGS = KeyBindings(
     left=pygame.K_a,
     right=pygame.K_d,
     up=pygame.K_w,
     down=pygame.K_s,
     fire=pygame.K_SPACE,
-    secondary=pygame.K_g,
-    weapon_switch=pygame.K_r,
-    run=pygame.K_q,
-    confirm=pygame.K_SPACE,
+    secondary=pygame.K_LCTRL,
+    weapon_switch=pygame.K_TAB,
+    run=pygame.K_LSHIFT,
+    confirm=pygame.K_RETURN,
+    pause=pygame.K_p,
+)
+
+# 2-human duel keyboard bindings for the second knight in PVP and Practice (§13.13).
+DUEL_SECOND_PLAYER_BINDINGS = KeyBindings(
+    left=pygame.K_LEFT,
+    right=pygame.K_RIGHT,
+    up=pygame.K_UP,
+    down=pygame.K_DOWN,
+    fire=pygame.K_RSHIFT,
+    secondary=0,
+    weapon_switch=0,
+    run=0,
+    confirm=0,
     pause=pygame.K_p,
 )
 
@@ -339,16 +302,17 @@ class InputRouter:
 
     def __init__(
         self,
-        bindings: Mapping[KnightId, KeyBindings] | None = None,
+        primary_bindings: KeyBindings = PRIMARY_KEY_BINDINGS,
+        duel_bindings: KeyBindings = DUEL_SECOND_PLAYER_BINDINGS,
         *,
         init_joysticks: bool = False,
         control_mode: ControlMode = ControlMode.STANDARD,
     ) -> None:
-        self._bindings: dict[KnightId, KeyBindings] = dict(
-            bindings if bindings is not None else DEFAULT_KEY_BINDINGS
-        )
+        self._primary_bindings: KeyBindings = primary_bindings
+        self._duel_bindings: KeyBindings = duel_bindings
         self._held_keys: set[int] = set()
         self._edge_keys: set[int] = set()
+        self._shift_quit_edge: bool = False
         self._pads: dict[int, _PadState] = {}
         self._joysticks: dict[int, tuple[int, pygame.joystick.JoystickType]] = {}
         self._quit_requested = False
@@ -407,6 +371,8 @@ class InputRouter:
             key = int(event.key)
             self._held_keys.add(key)
             self._edge_keys.add(key)
+            if key == pygame.K_q and self._shift_active(event):
+                self._shift_quit_edge = True
         elif etype == pygame.KEYUP:
             self._held_keys.discard(int(event.key))
         elif etype == pygame.JOYDEVICEADDED:
@@ -451,14 +417,26 @@ class InputRouter:
         elif event.type == pygame.JOYBUTTONUP:
             pad.buttons.discard(int(event.button))
 
-    def _sample_keyboard(self, bind: KeyBindings) -> PlayerInput:
-        dx = (1 if bind.right in self._held_keys else 0) - (
-            1 if bind.left in self._held_keys else 0
+    def _shift_active(self, event: pygame.event.Event) -> bool:
+        mod = int(getattr(event, "mod", 0))
+        return (
+            bool(mod & pygame.KMOD_SHIFT)
+            or pygame.K_LSHIFT in self._held_keys
+            or pygame.K_RSHIFT in self._held_keys
         )
-        dy = (1 if bind.down in self._held_keys else 0) - (1 if bind.up in self._held_keys else 0)
+
+    def _held(self, key: int) -> bool:
+        return key != 0 and key in self._held_keys
+
+    def _edge(self, key: int) -> bool:
+        return key != 0 and key in self._edge_keys
+
+    def _sample_keyboard(self, bind: KeyBindings) -> PlayerInput:
+        dx = (1 if self._held(bind.right) else 0) - (1 if self._held(bind.left) else 0)
+        dy = (1 if self._held(bind.down) else 0) - (1 if self._held(bind.up) else 0)
         skip_intro = (
-            (bind.confirm in self._edge_keys)
-            or (bind.fire in self._edge_keys)
+            self._edge(bind.confirm)
+            or self._edge(bind.fire)
             or (pygame.K_ESCAPE in self._edge_keys)
             or (pygame.K_RETURN in self._edge_keys)
             or (pygame.K_SPACE in self._edge_keys)
@@ -466,12 +444,12 @@ class InputRouter:
         return PlayerInput(
             dx=dx,
             dy=dy,
-            fire=bind.fire in self._held_keys,
-            secondary=bind.secondary in self._held_keys,
-            weapon_switch=bind.weapon_switch in self._edge_keys,
-            run=bind.run in self._held_keys,
-            confirm=(bind.confirm in self._edge_keys) or (bind.fire in self._edge_keys),
-            pause=bind.pause in self._edge_keys,
+            fire=self._held(bind.fire),
+            secondary=self._held(bind.secondary),
+            weapon_switch=self._edge(bind.weapon_switch),
+            run=self._held(bind.run),
+            confirm=self._edge(bind.confirm) or self._edge(bind.fire),
+            pause=self._edge(bind.pause),
             skip_intro=skip_intro,
         )
 
@@ -513,37 +491,29 @@ class InputRouter:
         first_slot = min(self._pads)
         return self._sample_pad(self._pads[first_slot])
 
-    def _sample_players_standard(self) -> dict[KnightId, PlayerInput]:
-        players: dict[KnightId, PlayerInput] = {}
-        for kid in KnightId:
-            kb = (
-                self._sample_keyboard(self._bindings[kid])
-                if kid in self._bindings
-                else PlayerInput()
-            )
-            pad_state = self._pads.get(int(kid))
-            pad = self._sample_pad(pad_state) if pad_state is not None else PlayerInput()
-            players[kid] = self._merge_inputs(kb, pad)
-        return players
+    def _sample_pads_by_slot(self, targets: ControlTargets) -> dict[KnightId, PlayerInput]:
+        if self.active_control_mode == ControlMode.SHARED_PAD:
+            return {targets.primary: self._sample_shared_pad()}
+        return {
+            kid: self._sample_pad(self._pads[int(kid)])
+            for kid in KnightId
+            if int(kid) in self._pads
+        }
 
-    def _sample_players_shared_pad(self, targets: ControlTargets) -> dict[KnightId, PlayerInput]:
-        players: dict[KnightId, PlayerInput] = {kid: PlayerInput() for kid in KnightId}
-        pad_inp = self._sample_shared_pad()
+    def _sample_players(self, targets: ControlTargets) -> dict[KnightId, PlayerInput]:
+        pad_inputs = self._sample_pads_by_slot(targets)
+        kb_inputs: dict[KnightId, PlayerInput] = {
+            targets.primary: self._sample_keyboard(self._primary_bindings)
+        }
         if targets.duel_opponent is not None:
-            duel_kb = self._sample_keyboard(DUEL_SECOND_PLAYER_BINDINGS)
-            players[targets.primary] = pad_inp
-            players[targets.duel_opponent] = duel_kb
-            any_pause = pad_inp.pause or duel_kb.pause
-        else:
-            p1_kb = (
-                self._sample_keyboard(self._bindings[KnightId.RED])
-                if KnightId.RED in self._bindings
-                else PlayerInput()
+            kb_inputs[targets.duel_opponent] = self._sample_keyboard(self._duel_bindings)
+        players = {
+            kid: self._merge_inputs(
+                kb_inputs.get(kid, PlayerInput()), pad_inputs.get(kid, PlayerInput())
             )
-            merged = self._merge_inputs(p1_kb, pad_inp)
-            players[targets.primary] = merged
-            any_pause = merged.pause
-        if any_pause and not players[KnightId.RED].pause:
+            for kid in KnightId
+        }
+        if any(inp.pause for inp in players.values()) and not players[KnightId.RED].pause:
             slot0 = players[KnightId.RED]
             players[KnightId.RED] = PlayerInput(
                 dx=slot0.dx,
@@ -558,26 +528,22 @@ class InputRouter:
             )
         return players
 
-    def sample_frame(self, *, targets: ControlTargets | None = None) -> InputFrame:
-        """Sample all 4 player inputs for the current VBL tick and clear edge triggers."""
-        if self.active_control_mode == ControlMode.SHARED_PAD:
-            active_targets = targets if targets is not None else ControlTargets()
-            players = self._sample_players_shared_pad(active_targets)
-        else:
-            players = self._sample_players_standard()
-
-        key = next(
-            (
-                code
-                for code in sorted(self._edge_keys)
-                if code
-                in (*range(pygame.K_1, pygame.K_9 + 1), pygame.K_e, pygame.K_q, pygame.K_SPACE)
-            ),
+    def _sample_map_key(self) -> int:
+        digit = next(
+            (code for code in sorted(self._edge_keys) if pygame.K_1 <= code <= pygame.K_9),
             0,
         )
-        if key in (pygame.K_e, pygame.K_q):
-            key -= 32
+        if digit:
+            return digit
+        return ord("Q") if self._shift_quit_edge else 0
+
+    def sample_frame(self, *, targets: ControlTargets | None = None) -> InputFrame:
+        """Sample all 4 player inputs for the current VBL tick and clear edge triggers."""
+        active_targets = targets if targets is not None else ControlTargets()
+        players = self._sample_players(active_targets)
+        key = self._sample_map_key()
         self._edge_keys.clear()
+        self._shift_quit_edge = False
         for pad_state in self._pads.values():
             pad_state.edge_buttons.clear()
         quit_req = self._quit_requested

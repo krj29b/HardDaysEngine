@@ -51,37 +51,38 @@ Add the following to `config.toml` to enable saving and loading:
 save_load = true
 ```
 
-Press **F8** in the main menu to load, or on the overworld to save or load. Use **Up/Down**
+Press **F8** in the main menu to load, or on the overworld to save or load. Use **Up/Down** or **W/S**
 to choose, **Enter** to select and **Esc** to close the panel. Saves use one slot,
 `campaign-save.json`, beside the selected config file. Saving again replaces that slot.
 Loading resumes the saved turn. The option defaults to `false`.
 
 ## Controls
 
-At the title, press Enter to open the menu. Up/Down selects a row; Left/Right on the
-player-count row chooses 1–4 humans. Select Start, then choose portraits with Left/Right
-and confirm each with Enter. Keyboard slots follow portrait selection order.
+At the title, press Space or Enter to open the menu. `W`/`S` selects a row; `A`/`D` on the
+player-count row chooses 1–4 humans. Select Start, then choose portraits with `A`/`D`
+and confirm each with Space or Enter. All human players share the same unified keyboard layout
+on their turn, regardless of whether gamepads are connected.
 
-| Context | Player 1 keys |
+| Context | Active player keys |
 |---|---|
-| Move on the map / move a sheet or town pointer | Arrow keys |
-| Enter a nearby place or lair / select a pointer region | Enter |
-| Choose a row when several map destinations overlap | 1–9 |
-| Status on the map | Space or Left Ctrl |
-| End the current map turn | E or Tab |
-| Fight | Arrows + Space; direction selects the sword move, guard or dagger throw (Down + Space breaks free when grabbed/hung) |
-| Pause map or combat | P |
-| Continue a message or Next Day | Press and release Enter or Space |
+| Move on the map / move a sheet or town pointer | `W` / `A` / `S` / `D` |
+| Enter a nearby place or lair / select a pointer region | `Space` or `Enter` |
+| Choose a row when several map destinations overlap | `1`–`9` |
+| Status on the map | `Left Ctrl` |
+| End the current map turn | `Tab` |
+| Fight | `W` / `A` / `S` / `D` + `Space`; direction selects the sword move, guard or dagger throw (`S` + `Space` breaks free when grabbed/hung) |
+| 2-player duel (`PVP` / `Practice`) — 2nd knight | `Arrow keys` (move) + `Right Shift` (fire) |
+| Pause map or combat | `P` |
+| Continue a message or Next Day | Press and release `Space` or `Enter` |
 | Leave a sheet or town | Move the pointer to its close/Exit region and confirm |
-| Quit the campaign to farewell on the map | Q |
-| Toggle Classic vs. External HD pack (not recorded in replays) | F7 |
-| Cycle filter preset (not recorded in replays) | F9 (Shift+F9 backwards) |
-| Open live display preview | F10 |
-| Toggle fullscreen (not recorded in replays) | F11 or Alt+Enter |
-| Save runtime debug state snapshot — no ADF data (not recorded in replays) | F12 |
+| Quit the campaign to farewell on the map | `Shift+Q` |
+| Toggle Classic vs. External HD pack (not recorded in replays) | `F7` |
+| Cycle filter preset (not recorded in replays) | `F9` (`Shift+F9` backwards) |
+| Open live display preview | `F10` |
+| Toggle fullscreen (not recorded in replays) | `F11` or `Alt+Enter` |
+| Save runtime debug state snapshot — no ADF data (not recorded in replays) | `F12` |
 
-Player 2 uses WASD/F, player 3 IJKL/U, and player 4 the numeric keypad/Keypad 0 for
-movement/fire. Practice uses two human knights. All nine creature handlers, loot, shops, services,
+Practice uses two human knights (`WASD + Space` vs. `Arrows + Right Shift`). All nine creature handlers, loot, shops, services,
 place callers and the original ending are implemented; playing the campaign requires the original disks.
 
 ### Gamepad Controls & Control Modes
@@ -99,8 +100,8 @@ HardDaysEngine supports configurable host control modes via `--control-mode` or 
 | Mode | Behaviour |
 |---|---|
 | `auto` *(default)* | Switches dynamically as gamepads are connected or removed: uses `shared-pad` whenever **exactly 1 gamepad** is connected, and `standard` when 0 or 2+ gamepads are connected. |
-| `standard` | Static per-slot controls: gamepad slots 0–3 map to players 1–4 alongside their respective keyboard layouts. |
-| `shared-pad` | Pass-the-pad mode: the active human knight always uses the connected gamepad across menus, overworld, towns, sheets, services, and monster fights (with Player 1 keyboard arrows/Enter/Space and map shortcuts `1`–`9`, `E`, `Q`, `P` available as backup). In two-human duels (`PVP` and `Practice`), the **duel initiator** uses the gamepad exclusively and the **second knight** uses **`WASD` + `Space` (fire)** exclusively. |
+| `standard` | Static per-slot gamepad routing: gamepad slots 0–3 map to players 1–4, merged with the unified keyboard on the active player (and `Arrows + Right Shift` for the 2nd knight in duels). |
+| `shared-pad` | Pass-the-pad mode: the connected gamepad always follows the active human knight across menus, overworld, towns, sheets, services, and fights, merged with the unified keyboard (`WASD + Space`, `Left Ctrl`, `Tab`, `P`, `1`–`9`, `Shift+Q`). In two-human duels (`PVP` and `Practice`), the **duel initiator** uses the gamepad + `WASD + Space` and the **second knight** uses **`Arrow keys` + `Right Shift` (fire)**. |
 
 For detailed router behaviour, controller compatibility notes, and USB vs Bluetooth troubleshooting with `harddaysengine-input-diagnostics`, see [docs/INPUT_AND_DIAGNOSTICS.md](docs/INPUT_AND_DIAGNOSTICS.md).
 
@@ -158,8 +159,8 @@ surround_color = "#101014"  # #RRGGBB (solid mode)
 hd_mode = "auto"            # off, auto, on
 ```
 
-Press **F10** while playing to open the live display preview. Use **Up/Down** to choose a setting
-and **Left/Right** to change it. Select `crt` to adjust scanlines, mask pattern and strength,
+Press **F10** while playing to open the live display preview. Use **Up/Down** or **W/S** to choose a setting
+and **Left/Right** or **A/D** to change it. Select `crt` to adjust scanlines, mask pattern and strength,
 curvature, and bloom, or toggle **HD mode** when an HD pack is loaded (**F7** toggles Classic ↔ HD
 instantly without opening the menu). **Enter** applies the settings for the current session. **Esc**
 or **F10** discards the preview. **F11** still toggles fullscreen.
