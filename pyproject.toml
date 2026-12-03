@@ -1,0 +1,189 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "harddaysengine"
+version = "1.0.0"
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.12",
+]
+description = "An unofficial Python engine for playing Moonstone: A Hard Days Knight (1991) from your original Amiga disk images."
+readme = { content-type = "text/markdown", text = """
+# HardDaysEngine
+
+Play *Moonstone: A Hard Days Knight*, the 1991 Amiga game by Rob Anderson and
+Mindscape, using your own three original Amiga disk images (`.adf`). Choose a
+knight, travel the map, fight Troggs and the Dragon, trade in Highwood, or try
+your luck at the tavern dice table.
+
+HardDaysEngine is an independent Python reimplementation. It reads
+the game's graphics, sound, and combat tables from your disks at runtime. The
+simulation advances at 50 Hz and supports deterministic input recording and replay.
+
+## Getting started
+
+You need Python 3.12 or newer, OpenGL 3.3, and all three Amiga disk images.
+Install the engine in a Python environment, then point it at your disk folder:
+
+```console
+python -m pip install harddaysengine
+harddaysengine --adf-dir "/path/to/disks" --list-disks
+harddaysengine --adf-dir "/path/to/disks"
+```
+
+See the [project README](https://github.com/krj29b/HardDaysEngine#readme) for
+keyboard and gamepad controls, display settings, and instructions for running
+from source.
+""" }
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [
+    { name = "krj29b" }
+]
+dependencies = [
+    "pygame-ce>=2.5.2",
+    "moderngl>=5.10.0",
+    "pydantic>=2.9.0",
+    "numpy>=2.1.0",
+    "pillow>=10.4.0",
+]
+
+[project.scripts]
+harddaysengine = "harddaysengine.cli.main:main"
+harddaysengine-extract = "harddaysengine.cli.extract:main"
+harddaysengine-inspect = "harddaysengine.cli.inspect_assets:main"
+harddaysengine-input-diagnostics = "harddaysengine.cli.input_diagnostics:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.7.0",
+    "pyrefly>=1.5.0",
+    "import-linter>=2.1",
+    "radon>=6.0.1",
+    "unref>=0.5.1",
+    "deptry>=0.25.1",
+    "pip-audit>=2.7.3",
+    "pytest-xdist>=3.8.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/harddaysengine"]
+
+# ============================================================================
+# RUFF: Linting, Formatting, Import Sorting & Complexity Gate
+# ============================================================================
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+exclude = ["disks", "build"]
+
+[tool.ruff.lint]
+select = [
+    "E",     # pycodestyle errors
+    "W",     # pycodestyle warnings
+    "F",     # pyflakes
+    "I",     # isort
+    "B",     # flake8-bugbear
+    "C4",    # flake8-comprehensions
+    "UP",    # pyupgrade
+    "ANN",   # flake8-annotations
+    "SIM",   # flake8-simplify
+    "TCH",   # flake8-type-checking
+    "TID",   # flake8-tidy-imports
+    "PTH",   # flake8-use-pathlib
+    "RUF",   # Ruff-specific rules
+    "C90",   # McCabe cyclomatic complexity
+    "T20",   # flake8-print (forbid stray print statements in library code)
+]
+# ANN101/ANN102 (self/cls annotations) were removed from ruff in 0.8; nothing to ignore.
+ignore = []
+
+[tool.ruff.lint.mccabe]
+# Enforce maximum cyclomatic complexity of 10 per function/method
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["T20"]
+"src/harddaysengine/cli/**/*.py" = ["T20"]
+"scripts/**/*.py" = ["T20"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["harddaysengine"]
+combine-as-imports = true
+
+# ============================================================================
+# PYREFLY: Static Type Verification
+# ============================================================================
+[tool.pyrefly]
+project-includes = ["src"]
+search-path = ["src"]
+python-version = "3.12"
+preset = "legacy"
+ignore-missing-imports = ["moderngl.*"]
+check-unannotated-defs = true
+infer-return-types = "never"
+
+[tool.pyrefly.errors]
+implicit-any-parameter = "error"
+implicit-any-type-argument = "error"
+implicit-reexport = "error"
+incompatible-comparison = "error"
+method-assign = "error"
+no-any-return = "error"
+redundant-cast = "error"
+unannotated-return = "error"
+unbound-name = "error"
+unknown-base-class = "error"
+unreachable = "error"
+unreachable-match-case = "error"
+untyped-function-decorator = "error"
+unused-ignore = "error"
+unused-type-ignore = "error"
+
+# ============================================================================
+# PYTEST: Deterministic & Headless Test Configuration
+# ============================================================================
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "--tb=short",
+]
+markers = [
+    "sim: Pure deterministic 50Hz simulation tests (zero I/O or GPU required)",
+    "adf: Tests requiring original Amiga .adf disk images in ./disks/",
+    "gl: Tests requiring an active OpenGL 3.3 context",
+]
+
+[tool.coverage.run]
+core = "sysmon"
+
+# ============================================================================
+# UNREF: Dead-Code Detection
+# ============================================================================
+[tool.unref]
+exclude = ["disks", "build"]
+
+[[tool.unref.overrides]]
+paths = ["src/harddaysengine/app/window.py"]
+used-names = ["_fields_"]
+
+# ============================================================================
+# DEPTRY: Dependency Hygiene
+# ============================================================================
+[tool.deptry]
+known_first_party = ["harddaysengine"]
+
+[tool.deptry.package_module_name_map]
+pygame-ce = "pygame"
+pillow = "PIL"
