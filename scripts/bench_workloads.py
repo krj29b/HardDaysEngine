@@ -11,8 +11,6 @@ from time import perf_counter_ns
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
-from scripts.bench_metrics import distribution, memory
-
 from harddaysengine.app.audio import AudioEngine
 from harddaysengine.app.campaign_audit import CampaignAudit
 from harddaysengine.app.game import GameSession
@@ -25,6 +23,7 @@ from harddaysengine.sim.actor import Actor
 from harddaysengine.sim.fight import IDLE_OBJECT_TYPE, Fight, FightConstants
 from harddaysengine.sim.fight_script import CelShape, FrameShape, HitShape, ScriptImage
 from harddaysengine.sim.types import KnightId
+from scripts.bench_metrics import distribution, memory
 
 if TYPE_CHECKING:
     from collections.abc import Callable

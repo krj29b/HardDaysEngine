@@ -7,8 +7,6 @@ from typing import TYPE_CHECKING
 
 import moderngl
 import pygame
-from scripts.bench_metrics import frame_stats
-from scripts.bench_workloads import Samples, replay_tick
 
 from harddaysengine.app.game import GameSession, _init_pygame_gl_window
 from harddaysengine.app.hd_host import HdHostPresenter
@@ -17,6 +15,8 @@ from harddaysengine.assets.hd_pack import HdPack
 from harddaysengine.render.renderer import HardDaysRenderer
 from harddaysengine.render.scene import SceneRenderer, default_bitmap_font
 from harddaysengine.render.viewport import initial_window_size
+from scripts.bench_metrics import frame_stats
+from scripts.bench_workloads import Samples, replay_tick
 
 if TYPE_CHECKING:
     from collections.abc import Callable
